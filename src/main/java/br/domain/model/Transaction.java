@@ -1,0 +1,100 @@
+package br.domain.model;
+
+import java.time.LocalDate;
+import java.util.Objects;
+import java.util.UUID;
+
+import br.domain.enums.TransactionStatus;
+import br.domain.enums.TransactionType;
+import br.domain.valueobject.Money;
+
+public class Transaction {
+
+    private UUID id;
+    private Money amount;
+    private TransactionType type;
+    private final LocalDate date;
+    private TransactionStatus status;
+    private String description;
+
+    public Transaction(
+            UUID id,
+            Money amount,
+            TransactionType type,
+            String description,
+            LocalDate date,
+            TransactionStatus status) {
+        this.id = Objects.requireNonNull(id, "O ID é obrigatório");
+        this.amount = Objects.requireNonNull(amount, "O valor é obrigatório");
+        this.type = Objects.requireNonNull(type, "O tipo é obrigatório");
+        this.date = Objects.requireNonNull(date, "A data é obrigatória");
+        this.status = Objects.requireNonNull(status, "O status é obrigatório");
+
+        if (!amount.isPositive()) {
+            throw new IllegalArgumentException(
+                    "O valor da transação deve ser positivo");
+        }
+
+        if (description == null || description.isBlank()) {
+            throw new IllegalArgumentException(
+                    "A descrição da transação é obrigatória");
+        }
+
+        this.description = description.trim();
+    }
+
+    public UUID getId() {
+        return id;
+    }
+
+    public Money getAmount() {
+        return amount;
+    }
+
+    public TransactionType getType() {
+        return type;
+    }
+
+    public LocalDate getDate() {
+        return date;
+    }
+
+    public TransactionStatus getStatus() {
+        return status;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public Transaction confirm() {
+        if (status != TransactionStatus.PENDING) {
+            throw new IllegalStateException(
+                    "Somente transações pendentes podem ser confirmadas");
+        }
+
+        return new Transaction(
+                id,
+                amount,
+                type,
+                description,
+                date,
+                TransactionStatus.POSTED);
+    }
+
+    public Transaction cancel() {
+        if (status != TransactionStatus.PENDING) {
+            throw new IllegalStateException(
+                    "Somente transações pendentes podem ser canceladas");
+        }
+
+        return new Transaction(
+                id,
+                amount,
+                type,
+                description,
+                date,
+                TransactionStatus.CANCELLED);
+    }
+
+}
