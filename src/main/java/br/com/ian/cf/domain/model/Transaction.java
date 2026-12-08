@@ -1,12 +1,12 @@
-package br.domain.model;
+package br.com.ian.cf.domain.model;
 
 import java.time.LocalDate;
 import java.util.Objects;
 import java.util.UUID;
 
-import br.domain.enums.TransactionStatus;
-import br.domain.enums.TransactionType;
-import br.domain.valueobject.Money;
+import br.com.ian.cf.domain.enums.TransactionStatus;
+import br.com.ian.cf.domain.enums.TransactionType;
+import br.com.ian.cf.domain.valueobject.Money;
 
 public class Transaction {
 
@@ -39,7 +39,6 @@ public class Transaction {
             throw new IllegalArgumentException(
                     "A descrição da transação é obrigatória");
         }
-
         this.description = description.trim();
     }
 
@@ -72,7 +71,6 @@ public class Transaction {
             throw new IllegalStateException(
                     "Somente transações pendentes podem ser confirmadas");
         }
-
         return new Transaction(
                 id,
                 amount,
@@ -95,6 +93,17 @@ public class Transaction {
                 description,
                 date,
                 TransactionStatus.CANCELLED);
+    }
+
+    public void print(int qtd) {
+        for (int i = 0; i < qtd; i++) {
+            System.out.println(getId());
+            System.out.println(getAmount().amount() + " " + getAmount().currency());
+            System.out.println(getType());
+            System.out.println(getDate());
+            System.out.println(getStatus());
+            System.out.println(getDescription());
+        }
     }
 
 }

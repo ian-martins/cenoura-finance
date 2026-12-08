@@ -1,0 +1,40 @@
+package br.com.ian.cf;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.Currency;
+import java.util.UUID;
+
+import br.com.ian.cf.application.port.input.TransactionCommandUseCase;
+import br.com.ian.cf.application.port.output.TransactionPersistencePort;
+import br.com.ian.cf.application.service.TransactionService;
+import br.com.ian.cf.domain.enums.TransactionStatus;
+import br.com.ian.cf.domain.enums.TransactionType;
+import br.com.ian.cf.domain.model.Transaction;
+import br.com.ian.cf.domain.valueobject.Money;
+import br.com.ian.cf.infrastructure.adapter.output.persistence.InMemoryTransactionAdapter;
+
+public class Main {
+
+    public static void main(String[] args) {
+     
+        Transaction transaction = new Transaction(
+                    UUID.randomUUID(),
+                    new Money(BigDecimal.valueOf(150), Currency.getInstance("BRL")),
+                    TransactionType.EXPENSE,
+                    "Outros",
+                    LocalDate.now(ZoneId.of("America/Sao_Paulo")),
+                    TransactionStatus.PENDING);
+
+        //TransactionPort adapter = new InMemoryTransactionAdapter();
+        //TransactionCommandUseCase useCase = new TransactionPersistencePort(adapter);
+        //useCase.execute(transaction);
+        
+        TransactionPersistencePort adapter = new InMemoryTransactionAdapter();
+        TransactionCommandUseCase useCase = new TransactionService();
+
+        transaction.print(1);
+        
+    }
+}

@@ -1,4 +1,4 @@
-package br.domain.valueobject;
+package br.com.ian.cf.domain.valueobject;
 
 
 import java.math.BigDecimal;
