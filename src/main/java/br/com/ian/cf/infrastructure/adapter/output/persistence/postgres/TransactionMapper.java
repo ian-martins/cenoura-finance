@@ -6,8 +6,9 @@ import br.com.ian.cf.domain.enums.TransactionStatus;
 import br.com.ian.cf.domain.enums.TransactionType;
 import br.com.ian.cf.domain.model.Transaction;
 import br.com.ian.cf.domain.valueobject.Money;
-import br.com.ian.cf.infrastructure.adapter.output.persistence.postgres.TransactionEntity;
+import jakarta.enterprise.context.ApplicationScoped;
 
+@ApplicationScoped
 public class TransactionMapper {
 
     public TransactionEntity toEntity(Transaction t) {

@@ -10,10 +10,15 @@ import br.com.ian.cf.domain.valueobject.Money;
 
 public class Transaction {
 
+    //Dados imutaveis
     private UUID id;
-    private Money amount;
+    private Money amount; 
     private TransactionType type;
+    
+    // Verificar mudanças
     private final LocalDate date;
+    
+    // Dados mutaveis
     private TransactionStatus status;
     private String description;
 
