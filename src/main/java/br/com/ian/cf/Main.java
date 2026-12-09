@@ -18,23 +18,30 @@ import br.com.ian.cf.infrastructure.adapter.output.persistence.InMemoryTransacti
 public class Main {
 
     public static void main(String[] args) {
-     
+
         Transaction transaction = new Transaction(
-                    UUID.randomUUID(),
-                    new Money(BigDecimal.valueOf(150), Currency.getInstance("BRL")),
-                    TransactionType.EXPENSE,
-                    "Outros",
-                    LocalDate.now(ZoneId.of("America/Sao_Paulo")),
-                    TransactionStatus.PENDING);
+                null,
+                new Money(BigDecimal.valueOf(150), Currency.getInstance("BRL")),
+                TransactionType.EXPENSE,
+                "Outros",
+                LocalDate.now(ZoneId.of("America/Sao_Paulo")),
+                TransactionStatus.PENDING);
 
-        //TransactionPort adapter = new InMemoryTransactionAdapter();
-        //TransactionCommandUseCase useCase = new TransactionPersistencePort(adapter);
-        //useCase.execute(transaction);
-        
+        // TransactionPort adapter = new InMemoryTransactionAdapter();
+        // TransactionCommandUseCase useCase = new TransactionPersistencePort(adapter);
+        // useCase.execute(transaction);
+
         TransactionPersistencePort adapter = new InMemoryTransactionAdapter();
-        TransactionCommandUseCase useCase = new TransactionService();
+        TransactionCommandUseCase useCase = new TransactionService(adapter);
 
-        transaction.print(1);
-        
+        useCase.create(transaction).print(1);
+
     }
 }
+/*
+ * 
+ * o TransactionCommandUseCase vai "delegar ao" TransactionService oq ele vai
+ * poder fazer, ate aqui entendi
+ * mas esta confuso como o TransactionPersistencePort e o TransactionService se
+ * relacionam, agora que as classes não sao mais uma funcao apenas
+ */

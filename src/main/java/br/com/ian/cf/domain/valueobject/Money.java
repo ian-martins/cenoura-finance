@@ -6,7 +6,7 @@ import java.util.Currency;
 import java.util.Objects;
 
 public record Money(
-    BigDecimal amount,
+    BigDecimal amount, 
     Currency currency
 ) {
 

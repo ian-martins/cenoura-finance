@@ -16,19 +16,19 @@ public class TransactionService implements TransactionCommandUseCase {
 
     @Override
     public Transaction create(Transaction transaction) {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'create'");
+        adapter.save(transaction);
+        return transaction;
     }
 
     @Override
     public Transaction Update(Transaction transaction) {
-        // TODO Auto-generated method stub
+        System.out.println("Update");
         throw new UnsupportedOperationException("Unimplemented method 'Update'");
     }
 
     @Override
     public Transaction Delete(UUID id) {
-        // TODO Auto-generated method stub
+        System.out.println("Delete");
         throw new UnsupportedOperationException("Unimplemented method 'Delete'");
     }
 

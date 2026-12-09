@@ -24,7 +24,8 @@ public class Transaction {
             String description,
             LocalDate date,
             TransactionStatus status) {
-        this.id = Objects.requireNonNull(id, "O ID é obrigatório");
+
+        this.id = UUID.randomUUID();
         this.amount = Objects.requireNonNull(amount, "O valor é obrigatório");
         this.type = Objects.requireNonNull(type, "O tipo é obrigatório");
         this.date = Objects.requireNonNull(date, "A data é obrigatória");
