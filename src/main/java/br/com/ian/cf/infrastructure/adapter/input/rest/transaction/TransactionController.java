@@ -1,20 +1,27 @@
 package br.com.ian.cf.infrastructure.adapter.input.rest.transaction;
 
 import java.net.URI;
+import java.util.List;
+import java.util.UUID;
 
 import org.jboss.resteasy.reactive.RestResponse;
 
 import br.com.ian.cf.application.port.input.TransactionCommandUseCase;
+import br.com.ian.cf.application.port.input.TransactionQueryUseCase;
+import br.com.ian.cf.domain.enums.TransactionStatus;
 import br.com.ian.cf.domain.model.Transaction;
 import br.com.ian.cf.infrastructure.adapter.input.rest.transaction.dto.TransactionRequestDTO;
 import br.com.ian.cf.infrastructure.adapter.input.rest.transaction.dto.TransactionResponseDTO;
+import br.com.ian.cf.infrastructure.adapter.input.rest.transaction.dto.TransactionStatusRequestDTO;
 import br.com.ian.cf.infrastructure.adapter.output.persistence.postgres.TransactionEntity;
 import br.com.ian.cf.infrastructure.adapter.output.persistence.postgres.TransactionMapper;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.PATCH;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriInfo;
@@ -31,19 +38,17 @@ public class TransactionController {
     TransactionRestMapper restMapper;
 
     private final TransactionCommandUseCase transactionCommandUseCase;
+    private final TransactionQueryUseCase transactionQueryUseCase;
 
     public TransactionController(
-            TransactionCommandUseCase transactionCommandUseCase) {
+            TransactionCommandUseCase transactionCommandUseCase, TransactionQueryUseCase transactionQueryUseCase) {
         this.transactionCommandUseCase = transactionCommandUseCase;
-    }
-
-    @GET
-    public RestResponse<TransactionEntity> create() {
-        return RestResponse.ok();
+        this.transactionQueryUseCase = transactionQueryUseCase;
     }
 
     @POST
     @Transactional
+    @Path("/new")
     public RestResponse<TransactionResponseDTO> create(TransactionRequestDTO request, @Context UriInfo uriInfo) {
         // @Context UriInfo uriInfo
         Transaction transaction = restMapper.toDomain(request);
@@ -54,8 +59,44 @@ public class TransactionController {
                 .getAbsolutePathBuilder()
                 .path(transaction.getId().toString())
                 .build();
-        
+
         return RestResponse.status(Response.Status.CREATED, restMapper.toResponse(created));
     }
 
+    @GET
+    @Path("/all")
+    public RestResponse<List<TransactionEntity>> findAll() {
+        List<TransactionEntity> response = mapper.toEntityList(transactionQueryUseCase.findAll());
+        return RestResponse.ok(response);
+    }
+
+    @POST
+    @Transactional
+    @Path("/news")
+    public RestResponse<List<TransactionResponseDTO>> createLote(List<TransactionRequestDTO> request, @Context UriInfo uriInfo) {
+        // @Context UriInfo uriInfo
+        List<Transaction> transaction = restMapper.toDomainList(request);
+        List<Transaction> created = transactionCommandUseCase.createInLots(transaction);
+
+        return RestResponse.status(Response.Status.CREATED, restMapper.toResponseDTOList(created));
+    }
+
+    @GET
+    @Path("/{id}")
+    public RestResponse<TransactionResponseDTO> findByID(@PathParam("id") UUID id){
+        return RestResponse.ok(restMapper.toResponse(transactionQueryUseCase.findById(id).get()));
+    }
+
+    @PATCH
+    @Transactional
+    @Path("/{id}/status")
+    public RestResponse<?> updateStatus(@PathParam("id") UUID id, TransactionStatusRequestDTO request){
+        transactionCommandUseCase.updateStatus(id, TransactionStatus.valueOf(request.status()));
+        return RestResponse.noContent();
+    }
+
 }
+
+/*
+ * ,
+ */

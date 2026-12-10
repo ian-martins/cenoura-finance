@@ -4,15 +4,20 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import br.com.ian.cf.domain.enums.TransactionStatus;
 import br.com.ian.cf.domain.model.Transaction;
 
 public interface TransactionPersistencePort {
 
-    Transaction save(Transaction transaction);
+    Transaction create(Transaction transaction);
+   
+    List<Transaction> findAll();
+    
+    List<Transaction> createInLots(List<Transaction> transaction);
     
     Optional<Transaction> findById(UUID id);
 
-    List<Transaction> findAll();
+    void updateStatus(UUID id, TransactionStatus status);
 
     void delete(UUID id);
 }

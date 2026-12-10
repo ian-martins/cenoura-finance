@@ -30,7 +30,7 @@ public class Transaction {
             LocalDate date,
             TransactionStatus status) {
 
-        this.id = UUID.randomUUID();
+        this.id = id;
         this.amount = Objects.requireNonNull(amount, "O valor é obrigatório");
         this.type = Objects.requireNonNull(type, "O tipo é obrigatório");
         this.date = Objects.requireNonNull(date, "A data é obrigatória");
@@ -70,6 +70,13 @@ public class Transaction {
 
     public String getDescription() {
         return description;
+    }
+
+    public void setId(){
+        if(this.id != null){
+            throw new IllegalArgumentException("Não é possivel alterar o Id da transação não nula");
+        }
+        this.id = UUID.randomUUID();
     }
 
     public Transaction confirm() {

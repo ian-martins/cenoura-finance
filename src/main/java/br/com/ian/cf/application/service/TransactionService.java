@@ -30,15 +30,33 @@ public class TransactionService implements TransactionCommandUseCase, Transactio
         if (transaction.getAmount().amount().signum() <= 0) {
             throw new TransactionException("Transaction amount must be positive");
         }
+        transaction.setId();
+        adapter.create(transaction);
+        return transaction;
+    }
 
-        adapter.save(transaction);
+    @Transactional
+    @Override
+    public List<Transaction> createInLots(List<Transaction> transaction) {
+
+        adapter.createInLots(transaction);
         return transaction;
     }
 
     @Override
+    public List<Transaction> findAll() {
+        return adapter.findAll();
+    }
+
+    @Override
     public Optional<Transaction> findById(UUID id) {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'findById'");
+        return adapter.findById(id);
+    }
+
+    @Override
+    @Transactional
+    public void updateStatus(UUID id, TransactionStatus status) {
+        adapter.updateStatus(id, status);
     }
 
     @Override
@@ -51,18 +69,6 @@ public class TransactionService implements TransactionCommandUseCase, Transactio
     public void updateDescription(String description) {
         // TODO Auto-generated method stub
         throw new UnsupportedOperationException("Unimplemented method 'updateDescription'");
-    }
-
-    @Override
-    public void updateStatus(TransactionStatus status) {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'updateStatus'");
-    }
-
-    @Override
-    public List<Transaction> findAll() {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'findAll'");
     }
 
 }

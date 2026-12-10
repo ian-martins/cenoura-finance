@@ -1,6 +1,7 @@
 package br.com.ian.cf.infrastructure.adapter.input.rest.transaction;
 
 import java.util.Currency;
+import java.util.List;
 
 import br.com.ian.cf.domain.enums.TransactionStatus;
 import br.com.ian.cf.domain.enums.TransactionType;
@@ -34,5 +35,13 @@ public class TransactionRestMapper {
                 transaction.getType().name(),
                 transaction.getDescription());
 
+    }
+
+    public List<Transaction> toDomainList(List<TransactionRequestDTO> dtoList) {
+        return dtoList.stream().map(this::toDomain).toList();
+    }
+
+    public List<TransactionResponseDTO> toResponseDTOList(List<Transaction> transactions){
+        return transactions.stream().map(this::toResponse).toList();
     }
 }
