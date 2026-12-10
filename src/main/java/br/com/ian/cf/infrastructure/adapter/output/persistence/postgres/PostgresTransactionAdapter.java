@@ -1,6 +1,5 @@
 package br.com.ian.cf.infrastructure.adapter.output.persistence.postgres;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -28,11 +27,8 @@ public class PostgresTransactionAdapter implements TransactionPersistencePort {
 
     @Override
     public List<Transaction> createInLots(List<Transaction> transactions) {
-        List<Transaction> returnTransactions = new ArrayList<>();
-        for (Transaction transaction : transactions) {
-            returnTransactions.add(create(transaction));
-        }
-        return returnTransactions;
+        throw new UnsupportedOperationException("Unimplemented method 'createInLots'");
+
     }
 
     @Override
@@ -44,16 +40,13 @@ public class PostgresTransactionAdapter implements TransactionPersistencePort {
     public Optional<Transaction> findById(UUID id) {
         return Optional.of(mapper.toTransaction(transactionRepository.findById(id)));
     }
-    
+
     @Override
-    public void updateStatus(UUID id, TransactionStatus status){
+    public void updateStatus(UUID id, TransactionStatus status) {
         TransactionEntity entity = transactionRepository.findById(id);
-        //RETOMAR_AQUI_II
+        // RETOMAR_AQUI_II
         entity.setStatus(status.name());
     }
-
-
-
 
     @Override
     public void delete(UUID id) {

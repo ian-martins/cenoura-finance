@@ -94,9 +94,4 @@ public class TransactionController {
         transactionCommandUseCase.updateStatus(id, TransactionStatus.valueOf(request.status()));
         return RestResponse.noContent();
     }
-
 }
-
-/*
- * ,
- */

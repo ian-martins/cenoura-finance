@@ -1,5 +1,6 @@
 package br.com.ian.cf.application.service;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -37,10 +38,12 @@ public class TransactionService implements TransactionCommandUseCase, Transactio
 
     @Transactional
     @Override
-    public List<Transaction> createInLots(List<Transaction> transaction) {
-
-        adapter.createInLots(transaction);
-        return transaction;
+    public List<Transaction> createInLots(List<Transaction> transactions) {
+        List<Transaction> response = new ArrayList<>(transactions.size());
+        for (Transaction transaction : transactions) {
+            response.add(create(transaction));
+        }
+        return response;
     }
 
     @Override

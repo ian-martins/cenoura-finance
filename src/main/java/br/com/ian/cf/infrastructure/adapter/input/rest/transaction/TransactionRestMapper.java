@@ -32,7 +32,7 @@ public class TransactionRestMapper {
                 transaction.getAmount().currency().toString(),
                 transaction.getType().name(),
                 transaction.getDate(),
-                transaction.getType().name(),
+                transaction.getStatus().name(),
                 transaction.getDescription());
 
     }

@@ -4,7 +4,5 @@ public enum TransactionStatus {
     PENDING,
     POSTED,
     CANCELLED,
-    COMPLETED,
     REFUNDED,
-
 }
