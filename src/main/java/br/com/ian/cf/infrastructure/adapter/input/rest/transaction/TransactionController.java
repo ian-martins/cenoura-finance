@@ -84,14 +84,29 @@ public class TransactionController {
     @GET
     @Path("/{id}")
     public RestResponse<TransactionResponseDTO> findByID(@PathParam("id") UUID id){
+        System.out.println("aqui");
+
         return RestResponse.ok(restMapper.toResponse(transactionQueryUseCase.findById(id).get()));
     }
 
     @PATCH
     @Transactional
-    @Path("/{id}/status")
-    public RestResponse<?> updateStatus(@PathParam("id") UUID id, TransactionStatusRequestDTO request){
-        transactionCommandUseCase.updateStatus(id, TransactionStatus.valueOf(request.status()));
-        return RestResponse.noContent();
+    @Path("/{id}/posted")
+    public RestResponse<TransactionResponseDTO> updateStatusToPosted(@PathParam("id") UUID id){
+        return RestResponse.ok(restMapper.toResponse(transactionCommandUseCase.updateStatusToPosted(id)));
+    }
+
+    @PATCH
+    @Transactional
+    @Path("/{id}/cancelled")
+    public RestResponse<TransactionResponseDTO> updateStatusToCancelled(@PathParam("id") UUID id){
+        return RestResponse.ok(restMapper.toResponse(transactionCommandUseCase.updateStatusToCancelled(id)));
+    }
+
+    @PATCH
+    @Transactional
+    @Path("/{id}/refunded")
+    public RestResponse<TransactionResponseDTO> updateStatusToRefunded(@PathParam("id") UUID id){
+        return RestResponse.ok(restMapper.toResponse(transactionCommandUseCase.updateStatusToRefunded(id)));
     }
 }

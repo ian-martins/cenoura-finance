@@ -42,10 +42,12 @@ public class PostgresTransactionAdapter implements TransactionPersistencePort {
     }
 
     @Override
-    public void updateStatus(UUID id, TransactionStatus status) {
-        TransactionEntity entity = transactionRepository.findById(id);
-        // RETOMAR_AQUI_II
-        entity.setStatus(status.name());
+    public Transaction updateTransaction(Transaction transaction, TransactionStatus status) {
+        TransactionEntity entity = mapper.toEntity(transaction);
+        // RETOMAR_AQUI_II3
+        transactionRepository.updateStatus(entity.getId(), status.name());
+
+        return transaction;
     }
 
     @Override

@@ -17,7 +17,9 @@ public interface TransactionPersistencePort {
     
     Optional<Transaction> findById(UUID id);
 
-    void updateStatus(UUID id, TransactionStatus status);
+    Transaction updateTransaction(Transaction transaction, TransactionStatus status);
+
+    //void updateStatusToPosted(Transaction transaction);
 
     void delete(UUID id);
 }

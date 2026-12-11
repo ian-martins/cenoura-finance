@@ -13,14 +13,14 @@ public class TransactionRepository implements PanacheRepositoryBase<TransactionE
     @Inject
     EntityManager entityManager;
 
-    public Object voltaDadoEspecifico(UUID id){
+    public Object updateStatus(UUID id, String status) {
         String sql = """
-            select description, amount, currency
-            from transactions
-            where id = :id
+            update transactions set status = :status where id = :id;
         """;
-        return (Object) entityManager
-                .createNativeQuery(sql)
-                .setParameter("id", id);
+        return (Object) entityManager.createNativeQuery(sql)
+                .setParameter("id", id)
+                .setParameter("status", status)
+                .executeUpdate(); 
+
     }
 }

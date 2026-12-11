@@ -10,14 +10,14 @@ import br.com.ian.cf.domain.valueobject.Money;
 
 public class Transaction {
 
-    //Dados imutaveis
+    // Dados imutaveis
     private UUID id;
-    private Money amount; 
+    private Money amount;
     private TransactionType type;
-    
+
     // Verificar mudanças
     private final LocalDate date;
-    
+
     // Dados mutaveis
     private TransactionStatus status;
     private String description;
@@ -71,52 +71,86 @@ public class Transaction {
     public String getDescription() {
         return description;
     }
-
-    public void setId(){
-        if(this.id != null){
-            throw new IllegalArgumentException("Não é possivel alterar o Id da transação não nula");
+    
+    //SETTERS
+    public void setId() {
+        if (this.id != null) {
+            throw new IllegalArgumentException("Não é possivel alterar o Id da transação não nulo");
         }
         this.id = UUID.randomUUID();
     }
 
+    private void setStatus(TransactionStatus status) {
+        this.status = status;
+    }
+
+    /**
+     * Altera estado da transação para POSTED
+     * 
+     * @return
+     */
     public Transaction confirm() {
         if (status != TransactionStatus.PENDING) {
             throw new IllegalStateException(
                     "Somente transações pendentes podem ser confirmadas");
         }
+        setStatus(TransactionStatus.POSTED);
         return new Transaction(
                 id,
                 amount,
                 type,
                 description,
                 date,
-                TransactionStatus.POSTED);
+                status);
     }
 
+    /**
+     * Altera estado da transação para CANCELLED
+     * 
+     * @return
+     */
     public Transaction cancel() {
         if (status != TransactionStatus.PENDING) {
             throw new IllegalStateException(
                     "Somente transações pendentes podem ser canceladas");
         }
-
+        setStatus(TransactionStatus.CANCELLED);
         return new Transaction(
                 id,
                 amount,
                 type,
                 description,
                 date,
-                TransactionStatus.CANCELLED);
+                status);
     }
 
-    public void print(int qtd) {
-        for (int i = 0; i < qtd; i++) {
+    /**
+     * Altera estado da transação para REFUNDED
+     * 
+     * @return
+     */
+    public Transaction refund() {
+        if (status != TransactionStatus.PENDING && status != TransactionStatus.POSTED) {
+            throw new IllegalStateException(
+                    "Transações desse tipo não podem ser reembolsadas");
+        }
+        setStatus(TransactionStatus.REFUNDED);
+        return new Transaction(
+                id,
+                amount,
+                type,
+                description,
+                date,
+                status);
+    }
+
+    public void print() {
             System.out.println(getId());
             System.out.println(getAmount().amount() + " " + getAmount().currency());
             System.out.println(getType());
             System.out.println(getDate());
             System.out.println(getStatus());
             System.out.println(getDescription());
-        }
     }
 
 }

@@ -58,9 +58,32 @@ public class TransactionService implements TransactionCommandUseCase, Transactio
 
     @Override
     @Transactional
-    public void updateStatus(UUID id, TransactionStatus status) {
-        adapter.updateStatus(id, status);
+    public Transaction updateStatusToPosted(UUID id) {
+        Transaction transaction = findById(id).get();
+        transaction.confirm();
+        transaction = adapter.updateTransaction(transaction, TransactionStatus.POSTED);
+        return transaction;
     }
+
+    @Override
+    @Transactional
+    public Transaction updateStatusToCancelled(UUID id) {
+        Transaction transaction = findById(id).get();
+        transaction.cancel();
+        transaction = adapter.updateTransaction(transaction, TransactionStatus.CANCELLED);
+        return transaction;
+    }
+
+    @Override
+    @Transactional
+    public Transaction updateStatusToRefunded(UUID id) {
+        Transaction transaction = findById(id).get();
+        transaction.refund();
+        transaction = adapter.updateTransaction(transaction, TransactionStatus.REFUNDED);
+        return transaction;
+    }
+
+
 
     @Override
     public List<Transaction> findByBanking(UUID id) {

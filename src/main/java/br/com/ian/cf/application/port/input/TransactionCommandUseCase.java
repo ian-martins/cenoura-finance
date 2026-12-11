@@ -3,7 +3,6 @@ package br.com.ian.cf.application.port.input;
 import java.util.List;
 import java.util.UUID;
 
-import br.com.ian.cf.domain.enums.TransactionStatus;
 import br.com.ian.cf.domain.model.Transaction;
 
 public interface TransactionCommandUseCase {
@@ -12,7 +11,11 @@ public interface TransactionCommandUseCase {
 
     List<Transaction> createInLots(List<Transaction> transaction);
 
-    void updateStatus(UUID id, TransactionStatus status);
+    Transaction updateStatusToPosted(UUID id);
+
+    Transaction updateStatusToCancelled(UUID id);
+    
+    Transaction updateStatusToRefunded(UUID id);
 
     void updateDescription(String description);
 
