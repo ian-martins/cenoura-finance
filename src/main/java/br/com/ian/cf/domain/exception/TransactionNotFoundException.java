@@ -1,8 +1,9 @@
 package br.com.ian.cf.domain.exception;
 
-public class TransactionNotFoundException extends TransactionException{
+import java.util.UUID;
 
-    public TransactionNotFoundException(Long id) {
-        super("Transaction not found: " + id);
+public class TransactionNotFoundException extends TransactionException {
+    public TransactionNotFoundException(UUID id) {
+        super("Transação não encontrada: " + id);
     }
 }

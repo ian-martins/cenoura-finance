@@ -1,6 +1,5 @@
 package br.com.ian.cf.infrastructure.adapter.input.rest.transaction;
 
-import java.net.URI;
 import java.util.List;
 import java.util.UUID;
 
@@ -8,105 +7,84 @@ import org.jboss.resteasy.reactive.RestResponse;
 
 import br.com.ian.cf.application.port.input.TransactionCommandUseCase;
 import br.com.ian.cf.application.port.input.TransactionQueryUseCase;
-import br.com.ian.cf.domain.enums.TransactionStatus;
+import br.com.ian.cf.domain.exception.TransactionException;
 import br.com.ian.cf.domain.model.Transaction;
+import br.com.ian.cf.infrastructure.adapter.input.rest.transaction.dto.RefundRequestDTO;
 import br.com.ian.cf.infrastructure.adapter.input.rest.transaction.dto.TransactionRequestDTO;
 import br.com.ian.cf.infrastructure.adapter.input.rest.transaction.dto.TransactionResponseDTO;
-import br.com.ian.cf.infrastructure.adapter.input.rest.transaction.dto.TransactionStatusRequestDTO;
-import br.com.ian.cf.infrastructure.adapter.output.persistence.postgres.TransactionEntity;
-import br.com.ian.cf.infrastructure.adapter.output.persistence.postgres.TransactionMapper;
-import jakarta.inject.Inject;
-import jakarta.transaction.Transactional;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.PATCH;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
-import jakarta.ws.rs.core.Context;
-import jakarta.ws.rs.core.Response;
-import jakarta.ws.rs.core.UriInfo;
+import jakarta.ws.rs.core.Response.Status;
 
 @Path("/transactions")
-// @Produces(MediaType)
-// @Consumes(MediaType.APPLICATION_JSON)
 public class TransactionController {
+    private final TransactionCommandUseCase commands;
+    private final TransactionQueryUseCase queries;
+    private final TransactionRestMapper mapper;
 
-    @Inject
-    TransactionMapper mapper;
-
-    @Inject
-    TransactionRestMapper restMapper;
-
-    private final TransactionCommandUseCase transactionCommandUseCase;
-    private final TransactionQueryUseCase transactionQueryUseCase;
-
-    public TransactionController(
-            TransactionCommandUseCase transactionCommandUseCase, TransactionQueryUseCase transactionQueryUseCase) {
-        this.transactionCommandUseCase = transactionCommandUseCase;
-        this.transactionQueryUseCase = transactionQueryUseCase;
+    public TransactionController(TransactionCommandUseCase commands, TransactionQueryUseCase queries,
+            TransactionRestMapper mapper) {
+        this.commands = commands;
+        this.queries = queries;
+        this.mapper = mapper;
     }
 
     @POST
-    @Transactional
     @Path("/new")
-    public RestResponse<TransactionResponseDTO> create(TransactionRequestDTO request, @Context UriInfo uriInfo) {
-        // @Context UriInfo uriInfo
-        Transaction transaction = restMapper.toDomain(request);
-        Transaction created = transactionCommandUseCase.create(transaction);
+    public RestResponse<TransactionResponseDTO> create(TransactionRequestDTO request) {
+        return RestResponse.status(Status.CREATED, mapper.toResponse(commands.create(mapper.toDomain(request))));
+    }
 
-        @SuppressWarnings("unused")
-        URI location = uriInfo
-                .getAbsolutePathBuilder()
-                .path(transaction.getId().toString())
-                .build();
-
-        return RestResponse.status(Response.Status.CREATED, restMapper.toResponse(created));
+    @POST
+    @Path("/news")
+    public RestResponse<List<TransactionResponseDTO>> createBatch(List<TransactionRequestDTO> request) {
+        if (request == null) {
+            throw new TransactionException("Informe uma lista de transações");
+        }
+        List<Transaction> created = commands.createInLots(request.stream().map(mapper::toDomain).toList());
+        return RestResponse.status(Status.CREATED, created.stream().map(mapper::toResponse).toList());
     }
 
     @GET
     @Path("/all")
-    public RestResponse<List<TransactionEntity>> findAll() {
-        List<TransactionEntity> response = mapper.toEntityList(transactionQueryUseCase.findAll());
-        return RestResponse.ok(response);
-    }
-
-    @POST
-    @Transactional
-    @Path("/news")
-    public RestResponse<List<TransactionResponseDTO>> createLote(List<TransactionRequestDTO> request, @Context UriInfo uriInfo) {
-        // @Context UriInfo uriInfo
-        List<Transaction> transaction = restMapper.toDomainList(request);
-        List<Transaction> created = transactionCommandUseCase.createInLots(transaction);
-
-        return RestResponse.status(Response.Status.CREATED, restMapper.toResponseDTOList(created));
+    public List<TransactionResponseDTO> findAll() {
+        return queries.findAll().stream().map(mapper::toResponse).toList();
     }
 
     @GET
     @Path("/{id}")
-    public RestResponse<TransactionResponseDTO> findByID(@PathParam("id") UUID id){
-        System.out.println("aqui");
-
-        return RestResponse.ok(restMapper.toResponse(transactionQueryUseCase.findById(id).get()));
+    public TransactionResponseDTO findById(@PathParam("id") UUID id) {
+        return mapper.toResponse(queries.findById(id));
     }
 
     @PATCH
-    @Transactional
     @Path("/{id}/posted")
-    public RestResponse<TransactionResponseDTO> updateStatusToPosted(@PathParam("id") UUID id){
-        return RestResponse.ok(restMapper.toResponse(transactionCommandUseCase.updateStatusToPosted(id)));
+    public TransactionResponseDTO confirm(@PathParam("id") UUID id) {
+        return mapper.toResponse(commands.confirm(id));
     }
 
     @PATCH
-    @Transactional
     @Path("/{id}/cancelled")
-    public RestResponse<TransactionResponseDTO> updateStatusToCancelled(@PathParam("id") UUID id){
-        return RestResponse.ok(restMapper.toResponse(transactionCommandUseCase.updateStatusToCancelled(id)));
+    public TransactionResponseDTO cancel(@PathParam("id") UUID id) {
+        return mapper.toResponse(commands.cancel(id));
     }
 
     @PATCH
-    @Transactional
     @Path("/{id}/refunded")
-    public RestResponse<TransactionResponseDTO> updateStatusToRefunded(@PathParam("id") UUID id){
-        return RestResponse.ok(restMapper.toResponse(transactionCommandUseCase.updateStatusToRefunded(id)));
+    public TransactionResponseDTO refundRemaining(@PathParam("id") UUID id) {
+        return mapper.toResponse(commands.refundRemaining(id));
+    }
+
+    @POST
+    @Path("/{id}/refunds")
+    public RestResponse<TransactionResponseDTO> refund(@PathParam("id") UUID id, RefundRequestDTO request) {
+        if (request == null) {
+            throw new TransactionException("Informe o valor e a data do estorno");
+        }
+        return RestResponse.status(Status.CREATED,
+                mapper.toResponse(commands.refund(id, request.amount(), request.date())));
     }
 }

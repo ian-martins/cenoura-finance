@@ -1,23 +1,16 @@
 package br.com.ian.cf.application.port.input;
 
-import java.util.List;
 import java.util.UUID;
-
+import java.util.List;
 import br.com.ian.cf.domain.model.Transaction;
+import java.math.BigDecimal;
+import java.time.LocalDate;
 
 public interface TransactionCommandUseCase {
-    
     Transaction create(Transaction transaction);
-
-    List<Transaction> createInLots(List<Transaction> transaction);
-
-    Transaction updateStatusToPosted(UUID id);
-
-    Transaction updateStatusToCancelled(UUID id);
-    
-    Transaction updateStatusToRefunded(UUID id);
-
-    void updateDescription(String description);
-
-
+    List<Transaction> createInLots(List<Transaction> transactions);
+    Transaction confirm(UUID id);
+    Transaction cancel(UUID id);
+    Transaction refund(UUID id, BigDecimal amount, LocalDate date);
+    Transaction refundRemaining(UUID id);
 }

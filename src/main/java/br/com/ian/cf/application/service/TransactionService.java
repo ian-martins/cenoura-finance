@@ -1,100 +1,91 @@
 package br.com.ian.cf.application.service;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
+import java.util.List;
+import br.com.ian.cf.domain.model.Transaction;
+import java.math.BigDecimal;
+import java.time.LocalDate;
 
 import br.com.ian.cf.application.port.input.TransactionCommandUseCase;
 import br.com.ian.cf.application.port.input.TransactionQueryUseCase;
 import br.com.ian.cf.application.port.output.TransactionPersistencePort;
-import br.com.ian.cf.domain.enums.TransactionStatus;
 import br.com.ian.cf.domain.exception.TransactionException;
-import br.com.ian.cf.domain.model.Transaction;
+import br.com.ian.cf.domain.exception.TransactionNotFoundException;
 import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 
 @ApplicationScoped
 public class TransactionService implements TransactionCommandUseCase, TransactionQueryUseCase {
+    private final TransactionPersistencePort repository;
 
-    @Inject
-    private final TransactionPersistencePort adapter;
-
-    public TransactionService(TransactionPersistencePort adapter) {
-        this.adapter = adapter;
+    public TransactionService(TransactionPersistencePort repository) {
+        this.repository = repository;
     }
 
-    @Transactional
     @Override
+    @Transactional
     public Transaction create(Transaction transaction) {
-        if (transaction.getAmount().amount().signum() <= 0) {
-            throw new TransactionException("Transaction amount must be positive");
-        }
-        transaction.setId();
-        adapter.create(transaction);
-        return transaction;
+        return repository.create(transaction);
     }
 
-    @Transactional
     @Override
+    @Transactional
     public List<Transaction> createInLots(List<Transaction> transactions) {
-        List<Transaction> response = new ArrayList<>(transactions.size());
-        for (Transaction transaction : transactions) {
-            response.add(create(transaction));
+        if (transactions == null || transactions.isEmpty()) {
+            throw new TransactionException("O lote deve conter pelo menos uma transação");
         }
-        return response;
+        return transactions.stream().map(repository::create).toList();
     }
 
     @Override
     public List<Transaction> findAll() {
-        return adapter.findAll();
+        return repository.findAll();
     }
 
     @Override
-    public Optional<Transaction> findById(UUID id) {
-        return adapter.findById(id);
+    public Transaction findById(UUID id) {
+        return repository.findById(id).orElseThrow(() -> new TransactionNotFoundException(id));
     }
 
-    @Override
-    @Transactional
-    public Transaction updateStatusToPosted(UUID id) {
-        Transaction transaction = findById(id).get();
-        transaction.confirm();
-        transaction = adapter.updateTransaction(transaction, TransactionStatus.POSTED);
-        return transaction;
+    private Transaction lock(UUID id) {
+        return repository.findForUpdate(id).orElseThrow(() -> new TransactionNotFoundException(id));
     }
 
     @Override
     @Transactional
-    public Transaction updateStatusToCancelled(UUID id) {
-        Transaction transaction = findById(id).get();
-        transaction.cancel();
-        transaction = adapter.updateTransaction(transaction, TransactionStatus.CANCELLED);
-        return transaction;
+    public Transaction confirm(UUID id) {
+        Transaction confirmed = lock(id).confirm();
+        repository.updateStatus(confirmed);
+        return confirmed;
     }
 
     @Override
     @Transactional
-    public Transaction updateStatusToRefunded(UUID id) {
-        Transaction transaction = findById(id).get();
-        transaction.refund();
-        transaction = adapter.updateTransaction(transaction, TransactionStatus.REFUNDED);
-        return transaction;
-    }
-
-
-
-    @Override
-    public List<Transaction> findByBanking(UUID id) {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'findByBanking'");
+    public Transaction cancel(UUID id) {
+        Transaction cancelled = lock(id).cancel();
+        repository.updateStatus(cancelled);
+        return cancelled;
     }
 
     @Override
-    public void updateDescription(String description) {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'updateDescription'");
+    @Transactional
+    public Transaction refund(UUID id, BigDecimal amount, LocalDate date) {
+        Transaction original = lock(id);
+        return saveRefund(original.refund(repository.refundedAmount(id), amount, date)).entry();
     }
 
+    @Override
+    @Transactional
+    public Transaction refundRemaining(UUID id) {
+        Transaction original = lock(id);
+        BigDecimal refunded = repository.refundedAmount(id);
+        BigDecimal remaining = original.getAmount().amount().subtract(refunded);
+        return saveRefund(original.refund(refunded, remaining, LocalDate.now())).original();
+    }
+
+    private Transaction.Refund saveRefund(Transaction.Refund refund) {
+        repository.updateStatus(refund.original());
+        repository.create(refund.entry());
+        return refund;
+    }
 }

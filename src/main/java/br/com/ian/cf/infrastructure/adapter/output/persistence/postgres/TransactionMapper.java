@@ -1,7 +1,6 @@
 package br.com.ian.cf.infrastructure.adapter.output.persistence.postgres;
 
 import java.util.Currency;
-import java.util.List;
 
 import br.com.ian.cf.domain.enums.TransactionStatus;
 import br.com.ian.cf.domain.enums.TransactionType;
@@ -11,34 +10,22 @@ import jakarta.enterprise.context.ApplicationScoped;
 
 @ApplicationScoped
 public class TransactionMapper {
-
     public TransactionEntity toEntity(Transaction t) {
-        return new TransactionEntity(
-                t.getId(),
-                t.getAmount().amount(),
-                t.getAmount().currency().getCurrencyCode(),
-                t.getType().name(),
-                t.getDate(),
-                t.getStatus().name(),
-                t.getDescription());
-    };
-
-    public List<TransactionEntity> toEntityList(List<Transaction> transactions) {
-        return transactions.stream().map(this::toEntity).toList();
-    };
+        TransactionEntity entity = new TransactionEntity();
+        entity.id = t.getId();
+        entity.amount = t.getAmount().amount();
+        entity.currency = t.getAmount().currency().getCurrencyCode();
+        entity.type = t.getType().name();
+        entity.date = t.getDate();
+        entity.status = t.getStatus().name();
+        entity.description = t.getDescription();
+        entity.originalTransactionId = t.getOriginalTransactionId();
+        return entity;
+    }
 
     public Transaction toTransaction(TransactionEntity e) {
-        return new Transaction(
-                e.getId(),
-                new Money(e.getAmount(), Currency.getInstance(e.getCurrency())),
-                TransactionType.valueOf(e.getType()),
-                e.getDescription(),
-                e.getDate(),
-                TransactionStatus.valueOf(e.getStatus()));
+        return Transaction.restore(e.id, new Money(e.amount, Currency.getInstance(e.currency)),
+                TransactionType.valueOf(e.type), e.description, e.date, TransactionStatus.valueOf(e.status),
+                e.originalTransactionId);
     }
-
-    public List<Transaction> toTransactionList(List<TransactionEntity> transactionEntitys){
-        return transactionEntitys.stream().map(this::toTransaction).toList();
-    }
-
 }

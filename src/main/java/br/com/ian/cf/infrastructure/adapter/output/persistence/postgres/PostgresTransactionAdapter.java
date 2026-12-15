@@ -1,59 +1,53 @@
 package br.com.ian.cf.infrastructure.adapter.output.persistence.postgres;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 import br.com.ian.cf.application.port.output.TransactionPersistencePort;
-import br.com.ian.cf.domain.enums.TransactionStatus;
 import br.com.ian.cf.domain.model.Transaction;
 import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
+import jakarta.persistence.LockModeType;
 
 @ApplicationScoped
 public class PostgresTransactionAdapter implements TransactionPersistencePort {
+    private final TransactionRepository repository;
+    private final TransactionMapper mapper;
 
-    @Inject
-    TransactionRepository transactionRepository;
-
-    @Inject
-    TransactionMapper mapper;
+    public PostgresTransactionAdapter(TransactionRepository repository, TransactionMapper mapper) {
+        this.repository = repository;
+        this.mapper = mapper;
+    }
 
     @Override
     public Transaction create(Transaction transaction) {
-        transactionRepository.persist(mapper.toEntity(transaction));
-        return findById(transaction.getId()).get();
-    }
-
-    @Override
-    public List<Transaction> createInLots(List<Transaction> transactions) {
-        throw new UnsupportedOperationException("Unimplemented method 'createInLots'");
-
-    }
-
-    @Override
-    public List<Transaction> findAll() {
-        return mapper.toTransactionList(transactionRepository.findAll().list());
-    }
-
-    @Override
-    public Optional<Transaction> findById(UUID id) {
-        return Optional.of(mapper.toTransaction(transactionRepository.findById(id)));
-    }
-
-    @Override
-    public Transaction updateTransaction(Transaction transaction, TransactionStatus status) {
-        TransactionEntity entity = mapper.toEntity(transaction);
-        // RETOMAR_AQUI_II3
-        transactionRepository.updateStatus(entity.getId(), status.name());
-
+        repository.persist(mapper.toEntity(transaction));
         return transaction;
     }
 
     @Override
-    public void delete(UUID id) {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'delete'");
+    public List<Transaction> findAll() {
+        return repository.listAll().stream().map(mapper::toTransaction).toList();
     }
 
+    @Override
+    public Optional<Transaction> findById(UUID id) {
+        return repository.findByIdOptional(id).map(mapper::toTransaction);
+    }
+
+    @Override
+    public Optional<Transaction> findForUpdate(UUID id) {
+        return repository.findByIdOptional(id, LockModeType.PESSIMISTIC_WRITE).map(mapper::toTransaction);
+    }
+
+    @Override
+    public BigDecimal refundedAmount(UUID id) {
+        return repository.refundedAmount(id);
+    }
+
+    @Override
+    public void updateStatus(Transaction transaction) {
+        repository.findById(transaction.getId()).status = transaction.getStatus().name();
+    }
 }

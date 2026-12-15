@@ -1,8 +1,5 @@
 package br.com.ian.cf.domain.enums;
 
 public enum TransactionStatus {
-    PENDING,
-    POSTED,
-    CANCELLED,
-    REFUNDED,
+    PENDING, POSTED, CANCELLED, PARTIALLY_REFUNDED, REFUNDED
 }

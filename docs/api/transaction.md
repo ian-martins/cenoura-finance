@@ -1,206 +1,70 @@
-# Transactions API
+# API de transações
 
-## 1. Visão geral
+O caminho base é `/transactions`. Use JSON e datas no formato `AAAA-MM-DD`. Cada valor é positivo e o tipo determina o sentido da movimentação.
 
-O recurso Transactions é responsável pelo gerenciamento das transações financeiras dos usuários do Cenoura Finance.
+| Método e caminho relativo | Sucesso | Resultado |
+| --- | --- | --- |
+| `POST /new` | 201 | Cria uma receita ou despesa e retorna o registro com UUID. |
+| `POST /news` | 201 | Cria uma lista não vazia em uma única transação de banco. |
+| `GET /all` | 200 | Lista os registros, inclusive os estornos. |
+| `GET /{id}` | 200 | Consulta um registro por UUID. |
+| `PATCH /{id}/posted` | 200 | Confirma uma pendência e devolve o registro atualizado. |
+| `PATCH /{id}/cancelled` | 200 | Cancela uma pendência e devolve o registro atualizado. |
+| `POST /{id}/refunds` | 201 | Registra um estorno e devolve a nova movimentação. |
+| `PATCH /{id}/refunded` | 200 | Estorna o restante na data do servidor e devolve o original atualizado. |
 
-Uma transação representa uma movimentação financeira, podendo ser uma receita ou uma despesa.
+Os três PATCH dispensam corpo. Não há rota de exclusão permanente.
 
-O módulo disponibiliza operações para criação, consulta, atualização e exclusão de transações.
+## Criar uma despesa
 
-**Base URL:** `http://localhost:8080`
-
-## 2. Modelo de dados
-
-### Transaction
-
-| Campo | Tipo | Descrição |
-|---|---|---|
-| id | UUID | Identificador único da transação |
-| amount | BigDecimal | Valor da movimentação |
-| currency | String | Moeda utilizada (ISO 4217) |
-| type | String | Tipo da movimentação |
-| date | LocalDate | Data da movimentação |
-| status | String | Estado atual da transação |
-| description | String | Descrição da movimentação |
-
-### Valores possíveis
-
-**type**
-- `INCOME`: Receita.
-- `EXPENSE`: Despesa.
-
-**status**
-- `PENDING`: Pendente.
-- `COMPLETED`: Concluída.
-- `CANCELLED`: Cancelada.
-
-*Os valores acima são uma proposta inicial e devem acompanhar os enums e regras efetivamente implementados no domínio.*
-
----
-
-## 3. Endpoints
-
-### 3.1 Criar transação
-
-**POST** `/transactions`
-
-Cria uma nova transação financeira.
-
-**Request Body**
+Envie a `POST /transactions/new` os seis campos obrigatórios. Para o lote, envie uma lista de objetos com o mesmo formato a `POST /transactions/news`.
 
 ```json
 {
-  "amount": 150.75,
+  "amount": 500.00,
   "currency": "BRL",
   "type": "EXPENSE",
-  "date": "2026-12-09",
-  "status": "COMPLETED",
-  "description": "Compra de supermercado"
+  "description": "Compra na loja",
+  "date": "2026-01-28",
+  "status": "POSTED"
 }
 ```
 
-**Response — 201 Created**
+Use `INCOME` ou `EXPENSE`, uma moeda ISO 4217 e estado inicial `PENDING` ou `POSTED`. O servidor acrescenta `id` e `originalTransactionId` à resposta. O segundo é nulo no lançamento original.
+
+## Estornar parte da despesa
+
+Envie a `POST /transactions/{id}/refunds` o valor na moeda original e uma data igual ou posterior à do lançamento.
+
+```json
+{ "amount": 200.00, "date": "2026-02-03" }
+```
+
+Exemplo de resposta com UUIDs ilustrativos.
 
 ```json
 {
-  "id": "550e8400-e29b-41d4-a716-446655440000",
-  "amount": 150.75,
+  "id": "05be3369-62f3-4df5-a55e-6e06953bc912",
+  "amount": 200.00,
   "currency": "BRL",
-  "type": "EXPENSE",
-  "date": "2026-12-09",
-  "status": "COMPLETED",
-  "description": "Compra de supermercado"
+  "type": "REFUND_CREDIT",
+  "description": "Estorno",
+  "date": "2026-02-03",
+  "status": "POSTED",
+  "originalTransactionId": "550e8400-e29b-41d4-a716-446655440000"
 }
 ```
 
-**Possíveis respostas HTTP**
-- `201 Created`: Transação criada.
-- `400 Bad Request`: Dados inválidos.
-- `500 Internal Server Error`: Erro inesperado.
+A compra passa para `PARTIALLY_REFUNDED`. Restam R$ 300 para estornar. Ao atingir o total, ela passa para `REFUNDED`. Estornos de receitas geram `REFUND_DEBIT`. Consulte as [regras de negócio](../BUSINESS_RULES.md#cancelamento-e-estorno) para interpretar o extrato.
 
-### 3.2 Buscar todas as transações
+## Erros de negócio
 
-**GET** `/transactions`
-
-Retorna todas as transações cadastradas.
-
-**Response — 200 OK**
+| HTTP | Exemplo |
+| --- | --- |
+| 400 | Valor inválido, ID enviado na criação, descrição vazia ou data do estorno anterior à compra. |
+| 404 | UUID de transação inexistente. |
+| 409 | Cancelamento de compra efetivada, estorno de pendência ou valor acima do restante. |
 
 ```json
-[
-  {
-    "id": "550e8400-e29b-41d4-a716-446655440000",
-    "amount": 150.75,
-    "currency": "BRL",
-    "type": "EXPENSE",
-    "date": "2026-12-09",
-    "status": "COMPLETED",
-    "description": "Compra de supermercado"
-  }
-]
+{ "status": 409, "message": "Transaction Error: O estorno excede o valor restante" }
 ```
-
-### 3.3 Buscar transação por ID
-
-**GET** `/transactions/{id}`
-
-Retorna uma transação específica.
-
-**Path Parameters**
-
-| Parâmetro | Tipo | Descrição |
-|---|---|---|
-| id | UUID | Identificador da transação |
-
-**Possíveis respostas HTTP**
-- `200 OK`: Transação encontrada.
-- `404 Not Found`: Transação não encontrada.
-- `400 Bad Request`: UUID inválido.
-
-### 3.4 Atualizar transação
-
-**PUT** `/transactions/{id}`
-
-Atualiza os dados de uma transação existente.
-
-**Path Parameters**
-
-| Parâmetro | Tipo | Descrição |
-|---|---|---|
-| id | UUID | Identificador da transação |
-
-**Request Body**
-
-```json
-{
-  "amount": 180.00,
-  "currency": "BRL",
-  "type": "EXPENSE",
-  "date": "2026-12-09",
-  "status": "COMPLETED",
-  "description": "Compra de supermercado atualizada"
-}
-```
-
-**Possíveis respostas HTTP**
-- `200 OK`: Transação atualizada.
-- `400 Bad Request`: Dados inválidos.
-- `404 Not Found`: Transação não encontrada.
-
-### 3.5 Excluir transação
-
-**DELETE** `/transactions/{id}`
-
-Remove uma transação existente.
-
-**Path Parameters**
-
-| Parâmetro | Tipo | Descrição |
-|---|---|---|
-| id | UUID | Identificador da transação |
-
-**Possíveis respostas HTTP**
-- `204 No Content`: Transação removida.
-- `404 Not Found`: Transação não encontrada.
-
----
-
-## 4. Validações e regras de negócio
-
-As seguintes regras devem ser consideradas durante a implementação:
-
-- O valor da transação deve ser maior que zero.
-- A moeda deve utilizar um código ISO 4217 válido.
-- O tipo deve corresponder a uma operação permitida.
-- A data deve ser válida.
-- O identificador deve ser único e gerenciado pela aplicação ou persistência.
-- A descrição deve respeitar o limite de caracteres definido pelo domínio.
-
-*As regras devem ser atualizadas conforme forem implementadas no domínio.*
-
----
-
-## 5. Tratamento de erros
-
-As respostas de erro devem seguir um formato padronizado.
-
-**Exemplo — 400 Bad Request**
-
-```json
-{
-  "status": 400,
-  "error": "Bad Request",
-  "message": "Transaction amount must be greater than zero"
-}
-```
-
-O formato definitivo deverá acompanhar o mecanismo global de tratamento de exceções da aplicação.
-
----
-
-## 6. Histórico de alterações
-
-| Versão | Data | Descrição |
-|---|---|---|
-| 1.0 | 09/12/2026 | Estrutura inicial da documentação |

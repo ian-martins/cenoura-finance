@@ -1,158 +1,110 @@
 package br.com.ian.cf.domain.model;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.Objects;
 import java.util.UUID;
 
 import br.com.ian.cf.domain.enums.TransactionStatus;
 import br.com.ian.cf.domain.enums.TransactionType;
+import br.com.ian.cf.domain.exception.TransactionConflictException;
+import br.com.ian.cf.domain.exception.TransactionException;
 import br.com.ian.cf.domain.valueobject.Money;
 
-public class Transaction {
+import static br.com.ian.cf.domain.enums.TransactionStatus.*;
+import static br.com.ian.cf.domain.enums.TransactionType.*;
 
-    // Dados imutaveis
-    private UUID id;
-    private Money amount;
-    private TransactionType type;
-
-    // Verificar mudanças
+public final class Transaction {
+    private final UUID id;
+    private final Money amount;
+    private final TransactionType type;
+    private final String description;
     private final LocalDate date;
+    private final TransactionStatus status;
+    private final UUID originalTransactionId;
 
-    // Dados mutaveis
-    private TransactionStatus status;
-    private String description;
-
-    public Transaction(
-            UUID id,
-            Money amount,
-            TransactionType type,
-            String description,
-            LocalDate date,
-            TransactionStatus status) {
-
-        this.id = id;
-        this.amount = Objects.requireNonNull(amount, "O valor é obrigatório");
-        this.type = Objects.requireNonNull(type, "O tipo é obrigatório");
-        this.date = Objects.requireNonNull(date, "A data é obrigatória");
-        this.status = Objects.requireNonNull(status, "O status é obrigatório");
-
-        if (!amount.isPositive()) {
-            throw new IllegalArgumentException(
-                    "O valor da transação deve ser positivo");
+    private Transaction(UUID id, Money amount, TransactionType type, String description,
+            LocalDate date, TransactionStatus status, UUID originalTransactionId) {
+        if (id == null || type == null || date == null || status == null) {
+            throw new TransactionException("Identificador, tipo, data e estado são obrigatórios");
         }
-
+        if (amount == null || !amount.isPositive()) {
+            throw new TransactionException("O valor deve ser positivo");
+        }
         if (description == null || description.isBlank()) {
-            throw new IllegalArgumentException(
-                    "A descrição da transação é obrigatória");
+            throw new TransactionException("A descrição é obrigatória");
         }
-        this.description = description.trim();
-    }
-
-    public UUID getId() {
-        return id;
-    }
-
-    public Money getAmount() {
-        return amount;
-    }
-
-    public TransactionType getType() {
-        return type;
-    }
-
-    public LocalDate getDate() {
-        return date;
-    }
-
-    public TransactionStatus getStatus() {
-        return status;
-    }
-
-    public String getDescription() {
-        return description;
-    }
-    
-    //SETTERS
-    public void setId() {
-        if (this.id != null) {
-            throw new IllegalArgumentException("Não é possivel alterar o Id da transação não nulo");
+        boolean refund = type == REFUND_CREDIT || type == REFUND_DEBIT;
+        if (refund != (originalTransactionId != null) || (refund && status != POSTED)) {
+            throw new TransactionException("Vínculo de estorno inválido");
         }
-        this.id = UUID.randomUUID();
-    }
-
-    private void setStatus(TransactionStatus status) {
+        this.id = id;
+        this.amount = amount;
+        this.type = type;
+        this.description = description.strip();
+        this.date = date;
         this.status = status;
+        this.originalTransactionId = originalTransactionId;
     }
 
-    /**
-     * Altera estado da transação para POSTED
-     * 
-     * @return
-     */
+    public static Transaction create(Money amount, TransactionType type, String description,
+            LocalDate date, TransactionStatus status) {
+        if (status != PENDING && status != POSTED) {
+            throw new TransactionException("O estado inicial deve ser PENDING ou POSTED");
+        }
+        return new Transaction(UUID.randomUUID(), amount, type, description, date, status, null);
+    }
+
+    public static Transaction restore(UUID id, Money amount, TransactionType type, String description,
+            LocalDate date, TransactionStatus status, UUID originalTransactionId) {
+        return new Transaction(id, amount, type, description, date, status, originalTransactionId);
+    }
+
     public Transaction confirm() {
-        if (status != TransactionStatus.PENDING) {
-            throw new IllegalStateException(
-                    "Somente transações pendentes podem ser confirmadas");
-        }
-        setStatus(TransactionStatus.POSTED);
-        return new Transaction(
-                id,
-                amount,
-                type,
-                description,
-                date,
-                status);
+        return transitionFromPending(POSTED);
     }
 
-    /**
-     * Altera estado da transação para CANCELLED
-     * 
-     * @return
-     */
     public Transaction cancel() {
-        if (status != TransactionStatus.PENDING) {
-            throw new IllegalStateException(
-                    "Somente transações pendentes podem ser canceladas");
+        return transitionFromPending(CANCELLED);
+    }
+
+    private Transaction transitionFromPending(TransactionStatus next) {
+        if (status != PENDING) {
+            throw new TransactionConflictException("A transação precisa estar pendente");
         }
-        setStatus(TransactionStatus.CANCELLED);
-        return new Transaction(
-                id,
-                amount,
-                type,
-                description,
-                date,
-                status);
+        return withStatus(next);
     }
 
-    /**
-     * Altera estado da transação para REFUNDED
-     * 
-     * @return
-     */
-    public Transaction refund() {
-        if (status != TransactionStatus.PENDING && status != TransactionStatus.POSTED) {
-            throw new IllegalStateException(
-                    "Transações desse tipo não podem ser reembolsadas");
+    private Transaction withStatus(TransactionStatus next) {
+        return new Transaction(id, amount, type, description, date, next, originalTransactionId);
+    }
+
+    public record Refund(Transaction original, Transaction entry) {}
+
+    public Refund refund(BigDecimal alreadyRefunded, BigDecimal requested, LocalDate refundDate) {
+        if (originalTransactionId != null || (status != POSTED && status != PARTIALLY_REFUNDED)) {
+            throw new TransactionConflictException("A transação não admite estorno");
         }
-        setStatus(TransactionStatus.REFUNDED);
-        return new Transaction(
-                id,
-                amount,
-                type,
-                description,
-                date,
-                status);
+        if (refundDate == null || refundDate.isBefore(date)) {
+            throw new TransactionException("A data do estorno deve ser igual ou posterior à da transação");
+        }
+        BigDecimal remaining = amount.amount().subtract(alreadyRefunded);
+        if (requested == null || requested.signum() <= 0) {
+            throw new TransactionException("O valor do estorno deve ser positivo");
+        }
+        if (requested.compareTo(remaining) > 0) {
+            throw new TransactionConflictException("O estorno excede o valor restante");
+        }
+        TransactionStatus next = requested.compareTo(remaining) == 0 ? REFUNDED : PARTIALLY_REFUNDED;
+        Transaction entry = new Transaction(UUID.randomUUID(), new Money(requested, amount.currency()),
+                type == EXPENSE ? REFUND_CREDIT : REFUND_DEBIT, "Estorno", refundDate, POSTED, id);
+        return new Refund(withStatus(next), entry);
     }
 
-    public void print() {
-            System.out.println(getId());
-            System.out.println(getAmount().amount() + " " + getAmount().currency());
-            System.out.println(getType());
-            System.out.println(getDate());
-            System.out.println(getStatus());
-            System.out.println(getDescription());
-    }
-
+    public UUID getId() { return id; }
+    public Money getAmount() { return amount; }
+    public TransactionType getType() { return type; }
+    public String getDescription() { return description; }
+    public LocalDate getDate() { return date; }
+    public TransactionStatus getStatus() { return status; }
+    public UUID getOriginalTransactionId() { return originalTransactionId; }
 }
-/*
-*/
