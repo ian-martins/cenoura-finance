@@ -1,8 +1,11 @@
 package br.com.ian.cf.application.service;
 
+import br.com.ian.cf.domain.enums.TransactionType;
+import br.com.ian.cf.domain.valueobject.Money;
 import java.util.UUID;
 import java.util.List;
 import br.com.ian.cf.domain.model.Transaction;
+import br.com.ian.cf.domain.model.TransactionRevision;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
@@ -47,6 +50,24 @@ public class TransactionService implements TransactionCommandUseCase, Transactio
         return repository.findById(id).orElseThrow(() -> new TransactionNotFoundException(id));
     }
 
+    @Override
+    @Transactional
+    public Transaction edit(UUID id, long expectedVersion, Money amount, TransactionType type, String description, LocalDate date) {
+        Transaction current = lock(id);
+        Transaction edited = current.edit(expectedVersion, amount, type, description, date);
+        if (edited.getVersion() != current.getVersion()) {
+            repository.update(edited);
+        }
+        return edited;
+    }
+
+    @Override
+    public List<TransactionRevision> history(UUID id) {
+        Transaction current = findById(id);
+        List<TransactionRevision> revisions = repository.history(id);
+        return revisions.isEmpty() ? List.of(new TransactionRevision(current, null)) : revisions;
+    }
+
     private Transaction lock(UUID id) {
         return repository.findForUpdate(id).orElseThrow(() -> new TransactionNotFoundException(id));
     }
@@ -55,7 +76,7 @@ public class TransactionService implements TransactionCommandUseCase, Transactio
     @Transactional
     public Transaction confirm(UUID id) {
         Transaction confirmed = lock(id).confirm();
-        repository.updateStatus(confirmed);
+        repository.update(confirmed);
         return confirmed;
     }
 
@@ -63,7 +84,7 @@ public class TransactionService implements TransactionCommandUseCase, Transactio
     @Transactional
     public Transaction cancel(UUID id) {
         Transaction cancelled = lock(id).cancel();
-        repository.updateStatus(cancelled);
+        repository.update(cancelled);
         return cancelled;
     }
 
@@ -84,7 +105,7 @@ public class TransactionService implements TransactionCommandUseCase, Transactio
     }
 
     private Transaction.Refund saveRefund(Transaction.Refund refund) {
-        repository.updateStatus(refund.original());
+        repository.update(refund.original());
         repository.create(refund.entry());
         return refund;
     }

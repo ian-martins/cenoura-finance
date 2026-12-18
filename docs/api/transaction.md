@@ -8,6 +8,8 @@ O caminho base é `/transactions`. Use JSON e datas no formato `AAAA-MM-DD`. Cad
 | `POST /news` | 201 | Cria uma lista não vazia em uma única transação de banco. |
 | `GET /all` | 200 | Lista os registros, inclusive os estornos. |
 | `GET /{id}` | 200 | Consulta um registro por UUID. |
+| `PUT /{id}` | 200 | Edita um lançamento manual usando a versão consultada. |
+| `GET /{id}/history` | 200 | Lista as versões do lançamento, da primeira até a atual. |
 | `PATCH /{id}/posted` | 200 | Confirma uma pendência e devolve o registro atualizado. |
 | `PATCH /{id}/cancelled` | 200 | Cancela uma pendência e devolve o registro atualizado. |
 | `POST /{id}/refunds` | 201 | Registra um estorno e devolve a nova movimentação. |
@@ -30,7 +32,7 @@ Envie a `POST /transactions/new` os seis campos obrigatórios. Para o lote, envi
 }
 ```
 
-Use `INCOME` ou `EXPENSE`, uma moeda ISO 4217 e estado inicial `PENDING` ou `POSTED`. O servidor acrescenta `id` e `originalTransactionId` à resposta. O segundo é nulo no lançamento original.
+Use `INCOME` ou `EXPENSE`, uma moeda ISO 4217 e estado inicial `PENDING` ou `POSTED`. Na criação manual, a resposta inclui o UUID gerado em `id`, `version` igual a 1, `source` igual a `MANUAL` e `originalTransactionId` nulo.
 
 ## Estornar parte da despesa
 
@@ -51,7 +53,9 @@ Exemplo de resposta com UUIDs ilustrativos.
   "description": "Estorno",
   "date": "2026-02-03",
   "status": "POSTED",
-  "originalTransactionId": "550e8400-e29b-41d4-a716-446655440000"
+  "originalTransactionId": "550e8400-e29b-41d4-a716-446655440000",
+  "version": 1,
+  "source": "SYSTEM"
 }
 ```
 
@@ -63,8 +67,27 @@ A compra passa para `PARTIALLY_REFUNDED`. Restam R$ 300 para estornar. Ao atingi
 | --- | --- |
 | 400 | Valor inválido, ID enviado na criação, descrição vazia ou data do estorno anterior à compra. |
 | 404 | UUID de transação inexistente. |
-| 409 | Cancelamento de compra efetivada, estorno de pendência ou valor acima do restante. |
+| 409 | Versão desatualizada na edição, cancelamento de compra efetivada, estorno de pendência ou valor acima do restante. |
 
 ```json
 { "status": 409, "message": "Transaction Error: O estorno excede o valor restante" }
 ```
+
+## Editar um lançamento manual
+
+Consulte `GET /transactions/{id}` e use o campo `version` como `expectedVersion` em `PUT /transactions/{id}`. Envie todos os cinco campos editáveis, inclusive os que deseja preservar.
+
+```json
+{
+  "expectedVersion": 1,
+  "amount": 150.00,
+  "currency": "BRL",
+  "type": "EXPENSE",
+  "date": "2026-01-28",
+  "description": "Compra na loja"
+}
+```
+
+Em caso de alteração, a resposta 200 traz o mesmo UUID e a próxima versão. Uma edição idêntica com a versão atual retorna 200 e mantém o número. Uma versão desatualizada retorna 409. Consulte os dados atuais antes de reaplicar a correção. A API também retorna 409 para registros importados, cancelados ou envolvidos em estorno.
+
+Consulte `GET /transactions/{id}/history` para obter a lista em ordem crescente de versão, incluindo a atual. Cada item contém `transaction`, com os dados daquela versão, e `recordedAt`, com o instante de gravação em UTC. A versão inicial de um registro legado tem `recordedAt` nulo. A data financeira está em `transaction.date`.

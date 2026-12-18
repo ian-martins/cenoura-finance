@@ -1,5 +1,10 @@
 package br.com.ian.cf.infrastructure.adapter.input.rest.transaction;
 
+import java.util.Currency;
+import br.com.ian.cf.domain.valueobject.Money;
+import br.com.ian.cf.infrastructure.adapter.input.rest.transaction.dto.TransactionEditDTO;
+import br.com.ian.cf.infrastructure.adapter.input.rest.transaction.dto.TransactionRevisionDTO;
+import jakarta.ws.rs.PUT;
 import java.util.List;
 import java.util.UUID;
 
@@ -52,6 +57,30 @@ public class TransactionController {
     @Path("/all")
     public List<TransactionResponseDTO> findAll() {
         return queries.findAll().stream().map(mapper::toResponse).toList();
+    }
+
+    @PUT
+    @Path("/{id}")
+    public TransactionResponseDTO edit(@PathParam("id") UUID id, TransactionEditDTO request) {
+        if (request == null || request.expectedVersion() == null || request.expectedVersion() < 1
+                || request.amount() == null || request.currency() == null) {
+            throw new TransactionException("Informe a versão consultada, o valor e a moeda");
+        }
+        Currency currency;
+        try {
+            currency = Currency.getInstance(request.currency());
+        } catch (IllegalArgumentException ex) {
+            throw new TransactionException("Moeda inválida");
+        }
+        return mapper.toResponse(commands.edit(id, request.expectedVersion(), new Money(request.amount(), currency),
+                request.type(), request.description(), request.date()));
+    }
+
+    @GET
+    @Path("/{id}/history")
+    public List<TransactionRevisionDTO> history(@PathParam("id") UUID id) {
+        return queries.history(id).stream()
+                .map(r -> new TransactionRevisionDTO(r.recordedAt(), mapper.toResponse(r.transaction()))).toList();
     }
 
     @GET

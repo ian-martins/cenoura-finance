@@ -65,9 +65,17 @@ O extrato de janeiro preserva a saída e o de fevereiro mostra a devolução. Ao
 
 Registros antigos marcados como `REFUNDED` sem movimentação vinculada precisam de conferência antes de calcular saldos. O estado antigo, sozinho, não informa a data da devolução.
 
+## Correções manuais e versões
+
+Uma correção de valor, moeda, tipo, data ou descrição preserva o UUID do lançamento. O extrato usa a versão atual. Cada alteração efetiva gera uma cópia completa no histórico, com número sequencial e instante de gravação. Confirmar, cancelar e registrar um estorno também versionam o lançamento original.
+
+A edição é permitida para receitas e despesas manuais pendentes ou efetivadas, antes do primeiro estorno. A aplicação compara a versão consultada com a atual ao salvar. Duas edições concorrentes da mesma versão produzem uma única correção.
+
+Para registros anteriores ao versionamento, a versão 1 representa o estado disponível na implantação. Sua data de gravação é desconhecida.
+
 ## Decisões em aberto
 
-- Como corrigir um erro de digitação ou uma duplicidade sem simular uma devolução real?
+- Como tratar um lançamento manual duplicado após a efetivação?
 - Como registrar a data prevista e a data efetiva quando forem diferentes? Hoje a confirmação preserva a data informada.
 - Como mostrar devoluções em relatórios por categoria?
 - Como tratar tarifas e transferências entre moedas diferentes? Qual cotação usar para consolidar o patrimônio?

@@ -1,5 +1,7 @@
 package br.com.ian.cf.infrastructure.adapter.output.persistence.postgres;
 
+import java.time.Instant;
+import br.com.ian.cf.domain.model.TransactionRevision;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
@@ -23,6 +25,7 @@ public class PostgresTransactionAdapter implements TransactionPersistencePort {
     @Override
     public Transaction create(Transaction transaction) {
         repository.persist(mapper.toEntity(transaction));
+        recordRevision(transaction, Instant.now());
         return transaction;
     }
 
@@ -47,7 +50,29 @@ public class PostgresTransactionAdapter implements TransactionPersistencePort {
     }
 
     @Override
-    public void updateStatus(Transaction transaction) {
-        repository.findById(transaction.getId()).status = transaction.getStatus().name();
+    public void update(Transaction transaction) {
+        TransactionEntity current = repository.findById(transaction.getId());
+        if (current.revision == null) {
+            recordRevision(mapper.toTransaction(current), null);
+        }
+        mapper.copy(transaction, current);
+        recordRevision(transaction, Instant.now());
+    }
+
+    private void recordRevision(Transaction transaction, Instant recordedAt) {
+        TransactionRevisionEntity revision = new TransactionRevisionEntity();
+        revision.id = UUID.randomUUID();
+        revision.transactionId = transaction.getId();
+        revision.recordedAt = recordedAt;
+        mapper.copy(transaction, revision);
+        repository.getEntityManager().persist(revision);
+    }
+
+    @Override
+    public List<TransactionRevision> history(UUID id) {
+        return repository.getEntityManager().createQuery(
+                "from TransactionRevisionEntity r where r.transactionId = :id order by r.revision",
+                TransactionRevisionEntity.class).setParameter("id", id).getResultList().stream()
+                .map(r -> new TransactionRevision(mapper.toTransaction(r.transactionId, r), r.recordedAt)).toList();
     }
 }

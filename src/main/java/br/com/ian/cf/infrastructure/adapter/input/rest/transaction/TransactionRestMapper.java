@@ -32,6 +32,6 @@ public class TransactionRestMapper {
 
     public TransactionResponseDTO toResponse(Transaction t) {
         return new TransactionResponseDTO(t.getId(), t.getAmount().amount(), t.getAmount().currency().getCurrencyCode(),
-                t.getType().name(), t.getDate(), t.getStatus().name(), t.getDescription(), t.getOriginalTransactionId());
+                t.getType().name(), t.getDate(), t.getStatus().name(), t.getDescription(), t.getOriginalTransactionId(), t.getVersion(), t.getSource().name());
     }
 }

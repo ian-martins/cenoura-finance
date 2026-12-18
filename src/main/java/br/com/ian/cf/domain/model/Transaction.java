@@ -3,6 +3,7 @@ package br.com.ian.cf.domain.model;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.UUID;
+import br.com.ian.cf.domain.enums.TransactionSource;
 
 import br.com.ian.cf.domain.enums.TransactionStatus;
 import br.com.ian.cf.domain.enums.TransactionType;
@@ -14,6 +15,8 @@ import static br.com.ian.cf.domain.enums.TransactionStatus.*;
 import static br.com.ian.cf.domain.enums.TransactionType.*;
 
 public final class Transaction {
+    private final long version;
+    private final TransactionSource source;
     private final UUID id;
     private final Money amount;
     private final TransactionType type;
@@ -23,7 +26,9 @@ public final class Transaction {
     private final UUID originalTransactionId;
 
     private Transaction(UUID id, Money amount, TransactionType type, String description,
-            LocalDate date, TransactionStatus status, UUID originalTransactionId) {
+            LocalDate date, TransactionStatus status, UUID originalTransactionId, long version, TransactionSource source) {
+        this.source = java.util.Objects.requireNonNull(source);
+        this.version = version;
         if (id == null || type == null || date == null || status == null) {
             throw new TransactionException("Identificador, tipo, data e estado são obrigatórios");
         }
@@ -51,12 +56,34 @@ public final class Transaction {
         if (status != PENDING && status != POSTED) {
             throw new TransactionException("O estado inicial deve ser PENDING ou POSTED");
         }
-        return new Transaction(UUID.randomUUID(), amount, type, description, date, status, null);
+        return new Transaction(UUID.randomUUID(), amount, type, description, date, status, null, 1, TransactionSource.MANUAL);
     }
 
     public static Transaction restore(UUID id, Money amount, TransactionType type, String description,
             LocalDate date, TransactionStatus status, UUID originalTransactionId) {
-        return new Transaction(id, amount, type, description, date, status, originalTransactionId);
+        return restore(id, amount, type, description, date, status, originalTransactionId, 1,
+                originalTransactionId == null ? TransactionSource.MANUAL : TransactionSource.SYSTEM);
+    }
+
+    public static Transaction restore(UUID id, Money amount, TransactionType type, String description,
+            LocalDate date, TransactionStatus status, UUID originalTransactionId, long version, TransactionSource source) {
+        return new Transaction(id, amount, type, description, date, status, originalTransactionId, version, source);
+    }
+
+    public Transaction edit(long expectedVersion, Money newAmount, TransactionType newType,
+            String newDescription, LocalDate newDate) {
+        if (expectedVersion != version) {
+            throw new TransactionConflictException("Versão desatualizada. Consulte o lançamento novamente");
+        }
+        if (source != TransactionSource.MANUAL || originalTransactionId != null || (status != PENDING && status != POSTED)) {
+            throw new TransactionConflictException("A edição exige um lançamento manual pendente ou efetivado sem estornos");
+        }
+        Transaction edited = new Transaction(id, newAmount, newType, newDescription, newDate, status, null, version + 1, source);
+        if (amount.currency().equals(newAmount.currency()) && amount.amount().compareTo(newAmount.amount()) == 0
+                && type == newType && date.equals(newDate) && description.equals(edited.description)) {
+            return this;
+        }
+        return edited;
     }
 
     public Transaction confirm() {
@@ -75,7 +102,7 @@ public final class Transaction {
     }
 
     private Transaction withStatus(TransactionStatus next) {
-        return new Transaction(id, amount, type, description, date, next, originalTransactionId);
+        return new Transaction(id, amount, type, description, date, next, originalTransactionId, version + 1, source);
     }
 
     public record Refund(Transaction original, Transaction entry) {}
@@ -96,10 +123,12 @@ public final class Transaction {
         }
         TransactionStatus next = requested.compareTo(remaining) == 0 ? REFUNDED : PARTIALLY_REFUNDED;
         Transaction entry = new Transaction(UUID.randomUUID(), new Money(requested, amount.currency()),
-                type == EXPENSE ? REFUND_CREDIT : REFUND_DEBIT, "Estorno", refundDate, POSTED, id);
+                type == EXPENSE ? REFUND_CREDIT : REFUND_DEBIT, "Estorno", refundDate, POSTED, id, 1, TransactionSource.SYSTEM);
         return new Refund(withStatus(next), entry);
     }
 
+    public TransactionSource getSource() { return source; }
+    public long getVersion() { return version; }
     public UUID getId() { return id; }
     public Money getAmount() { return amount; }
     public TransactionType getType() { return type; }

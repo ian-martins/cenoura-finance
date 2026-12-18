@@ -69,4 +69,59 @@ class TransactionControllerTest {
                 .then().statusCode(400);
         given().get(BASE + "/all").then().body("description", not(hasItem("Lote inválido")));
     }
+
+    private RequestSpecification edit(long version, int amount) {
+        return json("""
+                {"expectedVersion":%d,"amount":%d,"currency":"BRL","type":"EXPENSE",
+                 "description":"Valor corrigido","date":"2026-01-28"}
+                """.formatted(version, amount));
+    }
+
+    @Test
+    void editsPreserveOriginalAndRejectStaleRequests() {
+        String id = create(PURCHASE);
+        String path = BASE + "/" + id;
+        edit(1, 150).put(path).then().statusCode(200).body("id", equalTo(id), "version", equalTo(2));
+        edit(1, 100).put(path).then().statusCode(409);
+        edit(2, -1).put(path).then().statusCode(400);
+        edit(2, 150).put(path).then().statusCode(200).body("version", equalTo(2));
+        given().get(path + "/history").then().statusCode(200)
+                .body("transaction.version", contains(1, 2), "transaction.description", contains("Loja", "Valor corrigido"))
+                .body("transaction.amount.collect { it.intValue() }", contains(500, 150))
+                .body("[0].recordedAt", notNullValue(), "[1].recordedAt", notNullValue());
+        String refundId = json("""
+                {"amount":50,"date":"2026-02-02"}
+                """).post(path + "/refunds").then().statusCode(201).extract().path("id");
+        edit(3, 160).put(path).then().statusCode(409);
+        edit(1, 10).put(BASE + "/" + refundId).then().statusCode(409);
+        given().get(path + "/history").then().body("[2].transaction.status", equalTo("PARTIALLY_REFUNDED"));
+    }
+
+    @Test
+    void legacyTransactionStartsWithUndatedBaseline() {
+        UUID id = UUID.randomUUID();
+        io.quarkus.narayana.jta.QuarkusTransaction.requiringNew().run(() ->
+                jakarta.enterprise.inject.spi.CDI.current().select(jakarta.persistence.EntityManager.class).get()
+                        .createNativeQuery("""
+                                insert into transactions (id, amount, currency, type, date, status, description)
+                                values (:id, 500, 'BRL', 'EXPENSE', DATE '2026-01-28', 'PENDING', 'Legado')
+                                """).setParameter("id", id).executeUpdate());
+        String path = BASE + "/" + id;
+        given().get(path + "/history").then().statusCode(200).body("[0].recordedAt", nullValue());
+        given().patch(path + "/posted").then().statusCode(200).body("version", equalTo(2));
+        edit(1, 150).put(path).then().statusCode(409);
+        edit(2, 150).put(path).then().statusCode(200);
+        given().get(path + "/history").then().body("transaction.version", contains(1, 2, 3),
+                "[0].recordedAt", nullValue(), "[0].transaction.status", equalTo("PENDING"));
+        given().get(BASE + "/" + UUID.randomUUID() + "/history").then().statusCode(404);
+    }
+
+    @Test
+    void twoEditorsCannotOverwriteTheSameVersion() {
+        String path = BASE + "/" + create(PURCHASE);
+        var first = java.util.concurrent.CompletableFuture.supplyAsync(() -> edit(1, 110).put(path).statusCode());
+        var second = java.util.concurrent.CompletableFuture.supplyAsync(() -> edit(1, 120).put(path).statusCode());
+        org.hamcrest.MatcherAssert.assertThat(java.util.List.of(first.join(), second.join()), containsInAnyOrder(200, 409));
+        given().get(path + "/history").then().body("transaction.version", contains(1, 2));
+    }
 }

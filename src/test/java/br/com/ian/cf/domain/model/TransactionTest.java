@@ -72,4 +72,11 @@ class TransactionTest {
         assertThrows(TransactionException.class, () -> income.refund(ZERO, ZERO, date));
         assertThrows(TransactionException.class, () -> income.refund(ZERO, ONE.negate(), date));
     }
+
+    @Test
+    void importedEntriesCannotBeEdited() {
+        Transaction imported = Transaction.restore(pending.getId(), money, EXPENSE, "Loja", date, POSTED,
+                null, 1, br.com.ian.cf.domain.enums.TransactionSource.BANK_SYNC);
+        assertThrows(TransactionConflictException.class, () -> imported.edit(1, money, EXPENSE, "Correção", date));
+    }
 }
